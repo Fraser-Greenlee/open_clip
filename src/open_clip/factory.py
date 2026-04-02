@@ -439,6 +439,8 @@ def create_model(
         vision_cfg["image_size"] = force_image_size
     if force_context_length is not None:
         text_cfg["context_length"] = force_context_length
+    if model_kwargs.pop('xsa', False):
+        vision_cfg["xsa"] = True
 
     # Check compatibility (e.g., QuickGELU warning for tags)
     if schema is None and pretrained_cfg_for_tag:

@@ -220,6 +220,8 @@ def main(args):
     if args.siglip:
         model_kwargs['init_logit_scale'] = np.log(10)  # different from CLIP
         model_kwargs['init_logit_bias'] = -10
+    if args.xsa:
+        model_kwargs['xsa'] = True
     model, preprocess_train, preprocess_val = create_model_and_transforms(
         args.model,
         args.pretrained,

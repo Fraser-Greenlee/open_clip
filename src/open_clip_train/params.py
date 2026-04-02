@@ -301,6 +301,12 @@ def parse_args(args):
         help="Force use of CustomTextCLIP model (separate text-tower).",
     )
     parser.add_argument(
+        "--xsa",
+        default=False,
+        action='store_true',
+        help="Enable Exclusive Self Attention in vision encoder (arXiv:2603.09078).",
+    )
+    parser.add_argument(
         "--torchscript",
         default=False,
         action='store_true',

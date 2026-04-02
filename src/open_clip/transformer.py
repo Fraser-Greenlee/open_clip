@@ -102,10 +102,12 @@ class Attention(nn.Module):
             logit_scale_max: float = math.log(1. / 0.01),
             norm_layer: Type[nn.Module] = LayerNormFp32,
             attn_drop: float = 0.,
-            proj_drop: float = 0.
+            proj_drop: float = 0.,
+            xsa: bool = False,
     ):
         super().__init__()
         assert not (scaled_cosine and qk_norm), "Cannot activate both scaled cosine and QK normalization"
+        self.xsa = xsa
         self.scaled_cosine = scaled_cosine
         self.scale_heads = scale_heads
         assert dim % num_heads == 0, 'dim should be divisible by num_heads'
@@ -203,6 +205,11 @@ class Attention(nn.Module):
                 x = torch.bmm(attn, v)
 
         # N, num_heads, L, head_dim
+        # XSA: project out self-value direction from attention output (arXiv:2603.09078)
+        if self.xsa:
+            vn = F.normalize(v, dim=-1)
+            x = x - (x * vn).sum(dim=-1, keepdim=True) * vn
+
         if self.head_scale is not None:
             x = x * self.head_scale
         x = x.transpose(1, 2).reshape(N, L, C)
@@ -316,6 +323,7 @@ class CustomResidualAttentionBlock(nn.Module):
             scale_attn: bool = False,
             scale_fc: bool = False,
             batch_first: bool = True,
+            xsa: bool = False,
     ):
         super().__init__()
         assert batch_first, 'batch_first must be True for CustomResidualAttentionBlock'
@@ -329,6 +337,7 @@ class CustomResidualAttentionBlock(nn.Module):
             scale_heads=scale_heads,
             inner_norm=scale_attn_inner,
             norm_layer=norm_layer,
+            xsa=xsa,
         )
         self.ln_attn = norm_layer(d_model) if scale_attn else nn.Identity()
         self.ls_1 = LayerScale(d_model, ls_init_value) if ls_init_value is not None else nn.Identity()
@@ -367,6 +376,7 @@ class CustomTransformer(nn.Module):
             norm_layer: Type[nn.Module] = LayerNorm,
             batch_first: bool = True,
             block_types: Union[str, List[str]] = 'CustomResidualAttentionBlock',
+            xsa: bool = False,
     ):
         super().__init__()
         self.width = width
@@ -388,6 +398,7 @@ class CustomTransformer(nn.Module):
                     act_layer=act_layer,
                     norm_layer=norm_layer,
                     batch_first=batch_first,
+                    xsa=xsa,
                 )
             else:
                 assert False
@@ -472,6 +483,7 @@ class Transformer(nn.Module):
             scale_attn_inner: bool = False,
             scale_attn: bool = False,
             scale_fc: bool = False,
+            xsa: bool = False,
     ):
         super().__init__()
         self.width = width
@@ -481,7 +493,7 @@ class Transformer(nn.Module):
 
         # Auto-select custom block if any custom features are enabled
         if block_type is None:
-            if any([qk_norm, scaled_cosine_attn, scale_heads, scale_attn_inner, scale_attn, scale_fc]):
+            if any([qk_norm, scaled_cosine_attn, scale_heads, scale_attn_inner, scale_attn, scale_fc, xsa]):
                 block_type = 'custom'
             else:
                 block_type = 'default'
@@ -502,6 +514,7 @@ class Transformer(nn.Module):
                     scale_attn=scale_attn,
                     scale_fc=scale_fc,
                     batch_first=batch_first,
+                    xsa=xsa,
                 )
                 for _ in range(layers)
             ])
@@ -611,6 +624,7 @@ class VisionTransformer(nn.Module):
             scale_attn_inner: bool = False,
             scale_attn: bool = False,
             scale_fc: bool = False,
+            xsa: bool = False,
     ):
         super().__init__()
         assert pool_type in ('tok', 'avg', 'none')
@@ -665,6 +679,7 @@ class VisionTransformer(nn.Module):
             scale_attn_inner=scale_attn_inner,
             scale_attn=scale_attn,
             scale_fc=scale_fc,
+            xsa=xsa,
         )
 
         if attentional_pool:

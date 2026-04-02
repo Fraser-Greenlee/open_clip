@@ -61,6 +61,7 @@ class CLIPVisionCfg:
     scale_attn_inner: bool = False  # apply layer norm on attention context, before output projection
     scale_attn: bool = False  # apply layer norm after full attention block
     scale_fc: bool = False  # apply layer norm in MLP block
+    xsa: bool = False  # exclusive self attention: project out self-value from attention output (arXiv:2603.09078)
 
     timm_model_name: Optional[str] = None  # a valid model name overrides layers, width, patch_size
     timm_model_pretrained: bool = False  # use (imagenet) pretrained weights for named model
@@ -201,6 +202,7 @@ def _build_vision_tower(
             scale_attn_inner=vision_cfg.scale_attn_inner,
             scale_attn=vision_cfg.scale_attn,
             scale_fc=vision_cfg.scale_fc,
+            xsa=vision_cfg.xsa,
         )
 
     return visual
